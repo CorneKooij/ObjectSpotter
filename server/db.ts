@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, detections, InsertDetection, userSettings, InsertUserSettings } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,73 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function createDetection(detection: InsertDetection) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(detections).values(detection);
+  return result;
+}
+
+export async function getDetectionById(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.select().from(detections).where(eq(detections.id, id)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getUserDetections(userId: number, limit: number = 50, offset: number = 0) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db
+    .select()
+    .from(detections)
+    .where(eq(detections.userId, userId))
+    .orderBy(desc(detections.createdAt))
+    .limit(limit)
+    .offset(offset);
+  
+  return result;
+}
+
+export async function updateDetection(id: number, updates: Partial<InsertDetection>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.update(detections).set(updates).where(eq(detections.id, id));
+  return result;
+}
+
+export async function deleteDetection(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.delete(detections).where(eq(detections.id, id));
+  return result;
+}
+
+export async function getUserSettings(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function upsertUserSettings(userId: number, settings: Partial<InsertUserSettings>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const values: InsertUserSettings = {
+    userId,
+    ...settings,
+  };
+  
+  const result = await db.insert(userSettings).values(values).onDuplicateKeyUpdate({
+    set: settings,
+  });
+  
+  return result;
+}
